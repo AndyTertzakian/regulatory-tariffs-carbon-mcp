@@ -1,0 +1,69 @@
+{
+  "name": "US Census HS10 Tariff Duty Spike Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "weeks", "weeksInterval": 1 }]
+        }
+      },
+      "id": "weekly-trigger",
+      "name": "Weekly Tariff Check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/zertax~us-census-hs-trade-tariffs-mcp/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"flow\": \"imports\", \"geography\": \"hs\", \"hsPrefix\": \"8507\", \"commLevel\": \"HS10\", \"minValueUsd\": 100000, \"maxItems\": 100}"
+      },
+      "id": "apify-census",
+      "name": "Fetch US Census HS10 Imports & Duties",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 260]
+    },
+    {
+      "parameters": {
+        "jsCode": "const thresholdPct = 15.0;\nreturn $input.all()\n  .map(i => i.json)\n  .map(r => {\n    const customs = Number(r.customs_value_usd || 0);\n    const duty = Number(r.calculated_duty_usd || 0);\n    const fallbackPct = customs > 0 ? Number(((duty / customs) * 100).toFixed(2)) : 0;\n    const ratePct = r.overall_duty_burden_pct != null\n      ? Number(r.overall_duty_burden_pct)\n      : (r.effective_duty_rate_pct != null ? Number(r.effective_duty_rate_pct) : fallbackPct);\n    return {\n      ...r,\n      country_name: r.country_name || r.country_code || 'Unknown',\n      effective_tariff_pct: ratePct\n    };\n  })\n  .filter(r => r.effective_tariff_pct >= thresholdPct)\n  .map(r => ({ json: r }));"
+      },
+      "id": "calc-effective-rate",
+      "name": "Compute Effective Tariff Rate >= 15%",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [740, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"text\": \"Tariff Duty Spike: HS \" + $json.hs_code + \" from \" + $json.country_name + \" effective duty \" + $json.effective_tariff_pct + \"% ($\" + $json.calculated_duty_usd + \" duty on $\" + $json.customs_value_usd + \")\"}"
+      },
+      "id": "notify-slack",
+      "name": "Alert Supply Chain Channel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 260]
+    }
+  ],
+  "connections": {
+    "Weekly Tariff Check": {
+      "main": [[{ "node": "Fetch US Census HS10 Imports & Duties", "type": "main", "index": 0 }]]
+    },
+    "Fetch US Census HS10 Imports & Duties": {
+      "main": [[{ "node": "Compute Effective Tariff Rate >= 15%", "type": "main", "index": 0 }]]
+    },
+    "Compute Effective Tariff Rate >= 15%": {
+      "main": [[{ "node": "Alert Supply Chain Channel", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

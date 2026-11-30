@@ -1,0 +1,106 @@
+{
+  "name": "Voluntary Carbon Retirement & Issuance Alerts (Verra VCS + Gold Standard)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "hours", "hoursInterval": 24 }]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Daily Carbon Check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/zertax~verra-carbon-registry-mcp/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"dataset\": \"retirements\", \"program\": \"VCS\", \"sortDir\": \"DESC\", \"maxItems\": 50}"
+      },
+      "id": "apify-verra",
+      "name": "Fetch Verra VCS Retirements",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/zertax~gold-standard-carbon-registry-mcp/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"mode\": \"credits\", \"status\": \"RETIRED\", \"maxItems\": 50}"
+      },
+      "id": "apify-gold-standard",
+      "name": "Fetch Gold Standard Credits",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 420]
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "merge-registries",
+      "name": "Merge Verra + Gold Standard",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const minTonnes = 5000;\nreturn $input.all()\n  .map(i => i.json)\n  .filter(r => Number(r.quantity || 0) >= minTonnes)\n  .map(r => ({\n    json: {\n      registry: r.registry || 'Verra VCS',\n      project_id: r.project_id,\n      project_name: r.project_name,\n      beneficial_owner: r.beneficial_owner || null,\n      country: r.country,\n      quantity_tco2e: r.quantity,\n      vintage: r.vintage,\n      serial_number: r.serial_number,\n      status: r.status || 'RETIRED',\n      date: r.event_date || r.issuance_date || null\n    }\n  }));"
+      },
+      "id": "filter-large-blocks",
+      "name": "Filter Large Blocks (>= 5,000 tCO2e)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [980, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"text\": \"Carbon Block Alert [\" + $json.registry + \"]: \" + $json.quantity_tco2e + \" tCO2e (\" + ($json.project_name || $json.project_id) + \", vintage \" + $json.vintage + \")\"}"
+      },
+      "id": "notify-slack",
+      "name": "Post Alert to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1220, 300]
+    }
+  ],
+  "connections": {
+    "Daily Carbon Check": {
+      "main": [
+        [
+          { "node": "Fetch Verra VCS Retirements", "type": "main", "index": 0 },
+          { "node": "Fetch Gold Standard Credits", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Fetch Verra VCS Retirements": {
+      "main": [[{ "node": "Merge Verra + Gold Standard", "type": "main", "index": 0 }]]
+    },
+    "Fetch Gold Standard Credits": {
+      "main": [[{ "node": "Merge Verra + Gold Standard", "type": "main", "index": 1 }]]
+    },
+    "Merge Verra + Gold Standard": {
+      "main": [[{ "node": "Filter Large Blocks (>= 5,000 tCO2e)", "type": "main", "index": 0 }]]
+    },
+    "Filter Large Blocks (>= 5,000 tCO2e)": {
+      "main": [[{ "node": "Post Alert to Slack", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}
