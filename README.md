@@ -27,6 +27,19 @@ Additional live Apify MCP tools in the same non-energy suite ([apify.com/zertax]
 
 ---
 
+## Full 2026 Excel / CSV / JSONL Data Packs (No Code)
+
+Need the full, audit-ready multi-sheet `.xlsx`, UTF-8 `.csv`, and `.jsonl` snapshots right now without writing code or configuring API keys? Download directly from **[Zartaks Data on Gumroad](https://zartaks.gumroad.com)**:
+
+| 2026 Full Pack | Records Included | Formats | Direct Download |
+| --- | --- | --- | --- |
+| **S&P 100 SEC 10-K Exhibit 21 Subsidiaries** | 3,433 verified subsidiaries (28 S&P 100 filers) | Multi-sheet `.xlsx`, `.csv`, `.jsonl`, SHA-256 | [$39 on Gumroad](https://zartaks.gumroad.com/l/sec-exhibit-21-sp100-2026) |
+| **Verra VCS Carbon Credit Retirements Tape** | 2,500 live batches (5.98M tCO2e) | Multi-sheet `.xlsx`, `.csv`, `.jsonl`, SHA-256 | [$39 on Gumroad](https://zartaks.gumroad.com/l/verra-vcs-carbon-retirements-2026) |
+| **US Census FT-900 HS10 Tariff Duties (8 Sectors)** | 1,670 commercial rows ($14.89B imports / $1.37B duties) | Multi-sheet `.xlsx`, `.csv`, `.jsonl`, SHA-256 | [$39 on Gumroad](https://zartaks.gumroad.com/l/us-census-hs10-tariff-duties-2026) |
+| **Complete All-4 Master Bundle (+ Canadian 40-F/6-K)** | **7,767 total verified records** (All 4 Packs — Save $77) | Multi-sheet `.xlsx`, `.csv`, `.jsonl`, SHA-256 | [$79 on Gumroad](https://zartaks.gumroad.com/l/north-america-regulatory-tariff-carbon-bundle-2026) |
+
+---
+
 ## 1-Click MCP Setup (Claude Desktop, Cursor, VS Code)
 
 Add our hosted **Streamable HTTP** endpoint (no local runtime, no Docker, no API key setup for upstream SEC/Verra):
